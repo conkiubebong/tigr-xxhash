@@ -1,34 +1,74 @@
 ﻿# tigr-xxhash
 
-XXH32 and XXH64 (xxHash) for Tigr: one-shot `xxh32`, `xxh64`, `xxh32_range`, `xxh64_range`, `xxh64_low32`, and streaming `Xxh32` and `Xxh64` (`reset`, `update(data, start, end)`, `digest`). Used for the zstd content checksum and the LZ4 frame checksums.
+XXH32 and XXH64 non-cryptographic hashes, one-shot and streaming, implemented in pure Tigr. Used internally by tigr-zstd for content checksums and suitable for hash maps, deduplication, and fast file fingerprinting.
 
 ## Install
 
-```sh
+```
 daomai install tigr-xxhash
 ```
 
-## Import
+## Quick start
 
 ```tigr
-from xxhash import xxh32, xxh64, u64_hex
+import xxhash
 
-assert xxh32([], 0) == 0x02CC5D05
-assert u64_hex(xxh64([97, 98, 99], 0)) == "44bc2cf5ad770999"
+data: list[int] = [104, 101, 108, 108, 111]  # b"hello"
+
+# One-shot hashes
+h32: int = xxhash.xxh32(data, 0)
+h64: xxhash.u64 = xxhash.xxh64(data, 0)
+print(xxhash.u64_hex(h64))
+
+# Streaming XXH64
+s: xxhash.Xxh64 = xxhash.Xxh64()
+s.reset(0)
+s.update(data, 0, len(data))
+result: xxhash.u64 = s.digest()
 ```
 
-`xxh64` returns a `u64`; use `u64_hex`, `xxh64_low32` or the `Xxh64` class when an `int` is needed. XXH32 results are ints in 0 to 4294967295.
+## API
 
-## Test
+### `xxh32(data: list[int], seed: int) -> int`
+XXH32 of the whole byte list. Returns an `int` in `0..4294967295`.
 
-`daomai build tests/test_xxhash.tg --path . --release -o t` then `./t tests/golden.txt`. The golden file holds 556 vectors (lengths 0 to 130 and larger, four seeds) produced by the Rust `xxhash-rust` crate (`tests/reference/rust/xxref`, BSL-1.0, used only as an oracle). The test also checks the published vectors and streaming splits of 1, 5, 13, 32 and 33 bytes. Result: all passed, windows-x64.
+### `xxh32_range(data: list[int], start: int, end: int, seed: int) -> int`
+XXH32 of `data[start:end]` with a 32-bit seed.
 
-## Design
+### `xxh64(data: list[int], seed: int) -> u64`
+XXH64 of the whole byte list.
 
-The 64-bit arithmetic uses Tigr's `u32` and `u64` with explicit wrapping operations, since `int` traps on overflow. Input items are masked to a byte. Throughput is not tuned (the checksums are not the bottleneck of the codecs that use them).
+### `xxh64_range(data: list[int], start: int, end: int, seed: int) -> u64`
+XXH64 of `data[start:end]` with a 64-bit seed.
 
-## Origin
+### `xxh64_low32(data: list[int], seed: int) -> int`
+Least significant 32 bits of XXH64. This is the value used as the zstd content checksum.
 
-Implemented from the xxHash algorithm description (https://github.com/Cyan4973/xxHash, BSD 2-Clause; license in `LICENSE-UPSTREAM`).
+### `u64_hex(value: u64) -> str`
+16 lowercase hexadecimal digits of a `u64`.
 
-[LICENSE-APACHE](LICENSE-APACHE), [LICENSE-MIT](LICENSE-MIT), [LICENSE-UPSTREAM](LICENSE-UPSTREAM)
+### `Xxh32`
+Streaming XXH32 hasher.
+
+- `reset(seed: int) -> None` — start a new hash with a 32-bit seed.
+- `update(data: list[int], start: int, end: int) -> None` — hash `data[start:end]`.
+- `digest() -> int` — the XXH32 of everything hashed so far; hashing may continue.
+
+### `Xxh64`
+Streaming XXH64 hasher.
+
+- `reset(seed: int) -> None` — start a new hash.
+- `update(data: list[int], start: int, end: int) -> None` — hash `data[start:end]`.
+- `digest() -> u64` — the XXH64 of everything hashed so far.
+- `digest_low32() -> int` — least significant 32 bits of the digest.
+
+## Platform support
+
+| Platform | Status |
+|----------|--------|
+| Windows x64 | ✅ |
+| Linux x64 | ❌ |
+| Android ARM64 | ❌ |
+
+## License
+MIT or Apache-2.0 — see LICENSE files.
