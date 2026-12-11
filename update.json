@@ -1,10 +1,19 @@
 {
   "name": "tigr-xxhash",
   "description": "XXH32 and XXH64 hashes, one-shot and streaming, for zstd and lz4 checksums.",
-  "latest": "",
-  "versions": {},
+  "latest": "v0.1.0",
+  "versions": {
+    "v0.1.0": {
+      "url": "https://github.com/conkiubebong/tigr-xxhash/releases/download/v0.1.0/tigr-xxhash-v0.1.0.zip",
+      "sha256": "d684daae0c5449a98b90d40f694d8e57f5fbbfd24326e82e54da92787bcb6f9e",
+      "date": "2026-12-12",
+      "dependencies": {}
+    }
+  },
   "imports": [
     "xxhash"
   ],
-  "verified_targets": []
+  "verified_targets": [
+    "windows-x64"
+  ]
 }
