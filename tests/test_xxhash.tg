@@ -1,0 +1,77 @@
+﻿"""tigr-xxhash tests: published vectors, golden vectors from the Rust xxhash-rust crate, streaming splits.
+
+Run: daomai run tests/test_xxhash.tg -- tests/golden.txt   (add --path for the repository root)
+"""
+
+import fs
+import sys
+from xxhash import Xxh32, Xxh64, u64_hex, xxh32, xxh64, xxh64_low32
+
+
+def text(s: str) -> list[int]:
+    out: list[int] = []
+    for ch in s:
+        out.append(ord(ch))
+    return out
+
+
+def sample(n: int) -> list[int]:
+    out: list[int] = []
+    for i in range(n):
+        out.append((i * 131 + i // 7) & 255)
+    return out
+
+
+def u64_text(value: u64) -> str:
+    # decimal text of a u64 (the golden file uses decimal)
+    if value == u64(0):
+        return "0"
+    digits: list[str] = []
+    v: u64 = value
+    ten: u64 = u64(10)
+    while v != u64(0):
+        digits.append(chr(48 + int(v % ten)))
+        v = v // ten
+    out: list[str] = []
+    for k in range(len(digits) - 1, -1, -1):
+        out.append(digits[k])
+    return "".join(out)
+
+
+def main(path: str) -> None:
+    assert xxh32([], 0) == 0x02CC5D05 and u64_hex(xxh64([], 0)) == "ef46db3751d8e999"
+    assert xxh32(text("a"), 0) == 0x550D7456 and u64_hex(xxh64(text("a"), 0)) == "d24ec4f1a98c6e5b"
+    assert xxh32(text("abc"), 0) == 0x32D153FF and u64_hex(xxh64(text("abc"), 0)) == "44bc2cf5ad770999"
+    assert u64_hex(xxh64(text("Nobody inspects the spammish repetition"), 0)) == "fbcea83c8a378bf1"
+    assert xxh64_low32(text("abc"), 0) == 0xAD770999
+    count: int = 0
+    for line in fs.read_text(path).replace("\r\n", "\n").split("\n"):
+        if line == "":
+            continue
+        f: list[str] = line.split(" ")
+        n: int = int(f[0])
+        seed: int = int(f[1])
+        data: list[int] = sample(n)
+        assert xxh32(data, seed) == int(f[2])
+        assert u64_text(xxh64(data, seed)) == f[3]
+        # streaming in uneven pieces gives the same digests
+        for piece in [1, 5, 13, 32, 33]:
+            a: Xxh32 = Xxh32()
+            a.reset(seed)
+            b: Xxh64 = Xxh64()
+            b.reset(seed)
+            pos: int = 0
+            while pos < n:
+                end: int = pos + piece
+                if end > n:
+                    end = n
+                a.update(data, pos, end)
+                b.update(data, pos, end)
+                pos = end
+            assert a.digest() == int(f[2])
+            assert u64_text(b.digest()) == f[3]
+        count += 1
+    print("PASS tigr-xxhash:", count, "golden vectors, streaming splits")
+
+
+main(sys.argv[len(sys.argv) - 1])

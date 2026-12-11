@@ -1,0 +1,302 @@
+"""XXH32 and XXH64 (xxHash) over byte lists, one-shot and streaming.
+
+Implemented from the public xxHash algorithm description (https://github.com/Cyan4973/xxHash,
+BSD 2-Clause). Results are checked against the reference implementation's published vectors
+and against the Rust `xxhash-rust` crate in tests/.
+"""
+
+_P32_1: u32 = u32(2654435761)
+_P32_2: u32 = u32(2246822519)
+_P32_3: u32 = u32(3266489917)
+_P32_4: u32 = u32(668265263)
+_P32_5: u32 = u32(374761393)
+
+_P64_1: u64 = u64(0x9E3779B185EBCA87)
+_P64_2: u64 = u64(0xC2B2AE3D27D4EB4F)
+_P64_3: u64 = u64(0x165667B19E3779F9)
+_P64_4: u64 = u64(0x85EBCA77C2B2AE63)
+_P64_5: u64 = u64(0x27D4EB2F165667C5)
+
+
+def _le32(data: list[int], i: int) -> u32:
+    return u32((data[i] & 255) | ((data[i + 1] & 255) << 8) | ((data[i + 2] & 255) << 16) | ((data[i + 3] & 255) << 24))
+
+
+def _le64(data: list[int], i: int) -> u64:
+    lo: u64 = u64((data[i] & 255) | ((data[i + 1] & 255) << 8) | ((data[i + 2] & 255) << 16) | ((data[i + 3] & 255) << 24))
+    hi: u64 = u64((data[i + 4] & 255) | ((data[i + 5] & 255) << 8) | ((data[i + 6] & 255) << 16) | ((data[i + 7] & 255) << 24))
+    return lo | hi.wrapping_mul(u64(4294967296))
+
+
+def _round32(acc: u32, value: u32) -> u32:
+    return (acc.wrapping_add(value.wrapping_mul(_P32_2))).rotate_left(13).wrapping_mul(_P32_1)
+
+
+def _round64(acc: u64, value: u64) -> u64:
+    return (acc.wrapping_add(value.wrapping_mul(_P64_2))).rotate_left(31).wrapping_mul(_P64_1)
+
+
+def _merge64(acc: u64, value: u64) -> u64:
+    return (acc ^ _round64(u64(0), value)).wrapping_mul(_P64_1).wrapping_add(_P64_4)
+
+
+def _finish32(h0: u32, data: list[int], start: int, end: int) -> int:
+    h: u32 = h0
+    i: int = start
+    while i + 4 <= end:
+        h = h.wrapping_add(_le32(data, i).wrapping_mul(_P32_3)).rotate_left(17).wrapping_mul(_P32_4)
+        i += 4
+    while i < end:
+        h = h.wrapping_add(u32(data[i] & 255).wrapping_mul(_P32_5)).rotate_left(11).wrapping_mul(_P32_1)
+        i += 1
+    h = (h ^ (h >> 15)).wrapping_mul(_P32_2)
+    h = (h ^ (h >> 13)).wrapping_mul(_P32_3)
+    h = h ^ (h >> 16)
+    return int(h)
+
+
+def _finish64(h0: u64, data: list[int], start: int, end: int) -> u64:
+    h: u64 = h0
+    i: int = start
+    while i + 8 <= end:
+        h = (h ^ _round64(u64(0), _le64(data, i))).rotate_left(27).wrapping_mul(_P64_1).wrapping_add(_P64_4)
+        i += 8
+    if i + 4 <= end:
+        h = (h ^ u64(int(_le32(data, i))).wrapping_mul(_P64_1)).rotate_left(23).wrapping_mul(_P64_2).wrapping_add(_P64_3)
+        i += 4
+    while i < end:
+        h = (h ^ u64(data[i] & 255).wrapping_mul(_P64_5)).rotate_left(11).wrapping_mul(_P64_1)
+        i += 1
+    h = (h ^ (h >> 33)).wrapping_mul(_P64_2)
+    h = (h ^ (h >> 29)).wrapping_mul(_P64_3)
+    return h ^ (h >> 32)
+
+
+def xxh32_range(data: list[int], start: int, end: int, seed: int) -> int:
+    """XXH32 of data[start:end] with a 32-bit seed. Returns an int in 0..4294967295."""
+    sd: u32 = u32(seed & 4294967295)
+    n: int = end - start
+    i: int = start
+    h: u32 = sd.wrapping_add(_P32_5)
+    if n >= 16:
+        v1: u32 = sd.wrapping_add(_P32_1).wrapping_add(_P32_2)
+        v2: u32 = sd.wrapping_add(_P32_2)
+        v3: u32 = sd
+        v4: u32 = sd.wrapping_sub(_P32_1)
+        while i + 16 <= end:
+            v1 = _round32(v1, _le32(data, i))
+            v2 = _round32(v2, _le32(data, i + 4))
+            v3 = _round32(v3, _le32(data, i + 8))
+            v4 = _round32(v4, _le32(data, i + 12))
+            i += 16
+        h = v1.rotate_left(1).wrapping_add(v2.rotate_left(7)).wrapping_add(v3.rotate_left(12)).wrapping_add(v4.rotate_left(18))
+    h = h.wrapping_add(u32(n & 4294967295))
+    return _finish32(h, data, i, end)
+
+
+def xxh32(data: list[int], seed: int) -> int:
+    """XXH32 of a whole byte list."""
+    return xxh32_range(data, 0, len(data), seed)
+
+
+def xxh64_range(data: list[int], start: int, end: int, seed: int) -> u64:
+    """XXH64 of data[start:end]; seed is 0 .. 2^63-1."""
+    sd: u64 = u64(seed)
+    n: int = end - start
+    i: int = start
+    h: u64 = sd.wrapping_add(_P64_5)
+    if n >= 32:
+        v1: u64 = sd.wrapping_add(_P64_1).wrapping_add(_P64_2)
+        v2: u64 = sd.wrapping_add(_P64_2)
+        v3: u64 = sd
+        v4: u64 = sd.wrapping_sub(_P64_1)
+        while i + 32 <= end:
+            v1 = _round64(v1, _le64(data, i))
+            v2 = _round64(v2, _le64(data, i + 8))
+            v3 = _round64(v3, _le64(data, i + 16))
+            v4 = _round64(v4, _le64(data, i + 24))
+            i += 32
+        h = v1.rotate_left(1).wrapping_add(v2.rotate_left(7)).wrapping_add(v3.rotate_left(12)).wrapping_add(v4.rotate_left(18))
+        h = _merge64(h, v1)
+        h = _merge64(h, v2)
+        h = _merge64(h, v3)
+        h = _merge64(h, v4)
+    h = h.wrapping_add(u64(n))
+    return _finish64(h, data, i, end)
+
+
+def xxh64(data: list[int], seed: int) -> u64:
+    """XXH64 of a whole byte list."""
+    return xxh64_range(data, 0, len(data), seed)
+
+
+def xxh64_low32(data: list[int], seed: int) -> int:
+    """Least significant 32 bits of XXH64 (the zstd content checksum)."""
+    return int(xxh64(data, seed) & u64(4294967295))
+
+
+def u64_hex(value: u64) -> str:
+    """16 lowercase hexadecimal digits of a u64."""
+    digits: str = "0123456789abcdef"
+    out: list[str] = []
+    for k in range(15, -1, -1):
+        out.append(digits[int((value >> (4 * k)) & u64(15))])
+    return "".join(out)
+
+
+class Xxh32:
+    seed: int
+    total: int
+    v1: u32
+    v2: u32
+    v3: u32
+    v4: u32
+    mem: list[int]
+
+    def __init__(self):
+        self.seed = 0
+        self.total = 0
+        self.v1 = u32(0)
+        self.v2 = u32(0)
+        self.v3 = u32(0)
+        self.v4 = u32(0)
+        self.mem = []
+
+    def reset(self, seed: int) -> None:
+        """Start a new hash with a 32-bit seed."""
+        sd: u32 = u32(seed & 4294967295)
+        self.seed = seed & 4294967295
+        self.total = 0
+        self.v1 = sd.wrapping_add(_P32_1).wrapping_add(_P32_2)
+        self.v2 = sd.wrapping_add(_P32_2)
+        self.v3 = sd
+        self.v4 = sd.wrapping_sub(_P32_1)
+        self.mem = []
+
+    def update(self, data: list[int], start: int, end: int) -> None:
+        """Hash data[start:end]."""
+        i: int = start
+        self.total += end - start
+        if len(self.mem) + (end - start) < 16:
+            for k in range(start, end):
+                self.mem.append(data[k])
+            return
+        if len(self.mem) > 0:
+            while len(self.mem) < 16:
+                self.mem.append(data[i])
+                i += 1
+            self.v1 = _round32(self.v1, _le32(self.mem, 0))
+            self.v2 = _round32(self.v2, _le32(self.mem, 4))
+            self.v3 = _round32(self.v3, _le32(self.mem, 8))
+            self.v4 = _round32(self.v4, _le32(self.mem, 12))
+            self.mem = []
+        a: u32 = self.v1
+        b: u32 = self.v2
+        c: u32 = self.v3
+        d: u32 = self.v4
+        while i + 16 <= end:
+            a = _round32(a, _le32(data, i))
+            b = _round32(b, _le32(data, i + 4))
+            c = _round32(c, _le32(data, i + 8))
+            d = _round32(d, _le32(data, i + 12))
+            i += 16
+        self.v1 = a
+        self.v2 = b
+        self.v3 = c
+        self.v4 = d
+        while i < end:
+            self.mem.append(data[i])
+            i += 1
+
+    def digest(self) -> int:
+        """The XXH32 of everything hashed so far (hashing can continue afterwards)."""
+        h: u32 = u32(0)
+        if self.total >= 16:
+            h = self.v1.rotate_left(1).wrapping_add(self.v2.rotate_left(7)).wrapping_add(self.v3.rotate_left(12)).wrapping_add(self.v4.rotate_left(18))
+        else:
+            h = u32(self.seed).wrapping_add(_P32_5)
+        h = h.wrapping_add(u32(self.total & 4294967295))
+        return _finish32(h, self.mem, 0, len(self.mem))
+
+
+class Xxh64:
+    seed: int
+    total: int
+    v1: u64
+    v2: u64
+    v3: u64
+    v4: u64
+    mem: list[int]
+
+    def __init__(self):
+        self.seed = 0
+        self.total = 0
+        self.v1 = u64(0)
+        self.v2 = u64(0)
+        self.v3 = u64(0)
+        self.v4 = u64(0)
+        self.mem = []
+
+    def reset(self, seed: int) -> None:
+        """Start a new hash (seed 0 .. 2^63-1)."""
+        sd: u64 = u64(seed)
+        self.seed = seed
+        self.total = 0
+        self.v1 = sd.wrapping_add(_P64_1).wrapping_add(_P64_2)
+        self.v2 = sd.wrapping_add(_P64_2)
+        self.v3 = sd
+        self.v4 = sd.wrapping_sub(_P64_1)
+        self.mem = []
+
+    def update(self, data: list[int], start: int, end: int) -> None:
+        """Hash data[start:end]."""
+        i: int = start
+        self.total += end - start
+        if len(self.mem) + (end - start) < 32:
+            for k in range(start, end):
+                self.mem.append(data[k])
+            return
+        if len(self.mem) > 0:
+            while len(self.mem) < 32:
+                self.mem.append(data[i])
+                i += 1
+            self.v1 = _round64(self.v1, _le64(self.mem, 0))
+            self.v2 = _round64(self.v2, _le64(self.mem, 8))
+            self.v3 = _round64(self.v3, _le64(self.mem, 16))
+            self.v4 = _round64(self.v4, _le64(self.mem, 24))
+            self.mem = []
+        a: u64 = self.v1
+        b: u64 = self.v2
+        c: u64 = self.v3
+        d: u64 = self.v4
+        while i + 32 <= end:
+            a = _round64(a, _le64(data, i))
+            b = _round64(b, _le64(data, i + 8))
+            c = _round64(c, _le64(data, i + 16))
+            d = _round64(d, _le64(data, i + 24))
+            i += 32
+        self.v1 = a
+        self.v2 = b
+        self.v3 = c
+        self.v4 = d
+        while i < end:
+            self.mem.append(data[i])
+            i += 1
+
+    def digest(self) -> u64:
+        """The XXH64 of everything hashed so far."""
+        h: u64 = u64(0)
+        if self.total >= 32:
+            h = self.v1.rotate_left(1).wrapping_add(self.v2.rotate_left(7)).wrapping_add(self.v3.rotate_left(12)).wrapping_add(self.v4.rotate_left(18))
+            h = _merge64(h, self.v1)
+            h = _merge64(h, self.v2)
+            h = _merge64(h, self.v3)
+            h = _merge64(h, self.v4)
+        else:
+            h = u64(self.seed).wrapping_add(_P64_5)
+        h = h.wrapping_add(u64(self.total))
+        return _finish64(h, self.mem, 0, len(self.mem))
+
+    def digest_low32(self) -> int:
+        """Least significant 32 bits of the digest."""
+        return int(self.digest() & u64(4294967295))
