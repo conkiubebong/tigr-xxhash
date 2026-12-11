@@ -2,7 +2,7 @@
 
 ## Capabilities
 
-Distribution `tigr-grpc` exposes `import grpc`.
+Distribution `tigr-xxhash` exposes `import xxhash`.
 
 | Capability | Public API | Verified targets |
 | --- | --- | --- |

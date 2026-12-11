@@ -1,10 +1,10 @@
 {
-  "name": "tigr-grpc",
-  "description": "gRPC over HTTP/2: message framing, status codes, metadata and protobuf messages.",
+  "name": "tigr-xxhash",
+  "description": "XXH32 and XXH64 hashes, one-shot and streaming, for zstd and lz4 checksums.",
   "latest": "",
   "versions": {},
   "imports": [
-    "grpc"
+    "xxhash"
   ],
   "verified_targets": []
 }
