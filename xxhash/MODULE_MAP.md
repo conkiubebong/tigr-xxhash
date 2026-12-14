@@ -1,4 +1,4 @@
-﻿# Module map
+# Module map
 
 ## Capabilities
 
@@ -9,7 +9,8 @@
 
 ## Source ownership
 
-- `xxhash.tg`
+- `__init__.tg`
+- `docs/`: user documentation
 
 ## Dependencies
 
