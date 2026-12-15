@@ -14,4 +14,4 @@
 
 ## Dependencies
 
-- None. Consumers: `tigr-zstd` (`Xxh64`), planned `tigr-lz4`.
+- None. Consumers: `tigr_zstd` (`Xxh64`), planned `tigr-lz4`.

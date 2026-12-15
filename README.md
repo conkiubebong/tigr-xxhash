@@ -1,11 +1,11 @@
-# tigr-xxhash
+# tigr_xxhash
 
 XXH32 and XXH64 hashes for Tigr, one-shot and streaming, written in Tigr with no dependencies. xxHash is not a cryptographic hash. Tested on Windows x64.
 
 ## Install
 
 ```
-daomai install tigr-xxhash
+daomai install tigr_xxhash
 ```
 
 ## Quick start

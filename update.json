@@ -1,5 +1,5 @@
 {
-  "name": "tigr-xxhash",
+  "name": "tigr_xxhash",
   "description": "XXH32 and XXH64 hashes, one-shot and streaming, for zstd and lz4 checksums.",
   "latest": "v0.1.0",
   "versions": {

@@ -1,11 +1,11 @@
-# tigr-xxhash documentation
+# tigr_xxhash documentation
 
 - [One-shot hashing](one-shot.md): hash a whole byte list or a slice of it, seeds, hexadecimal output.
 - [Streaming](streaming.md): hash data that arrives in pieces.
 
 xxHash is a non-cryptographic hash. Do not use it for passwords, signatures, or to detect deliberate tampering.
 
-[tigr-zstd](https://github.com/conkiubebong/tigr-zstd) uses `Xxh64` from this module for its content checksum.
+[tigr_zstd](https://github.com/conkiubebong/tigr_zstd) uses `Xxh64` from this module for its content checksum.
 
 ## Platforms
 
