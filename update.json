@@ -1,6 +1,10 @@
 {
   "name": "tigr_xxhash",
   "description": "XXH32 and XXH64 hashes, one-shot and streaming, for zstd and lz4 checksums.",
+  "summary": "XXH32 and XXH64 non-cryptographic hashes, one-shot and streaming, used for zstd and lz4 checksums.",
+  "domain": "crypto",
+  "use_when": "Use it for fast checksums or hash tables; not for security, where tigr_sha256 is the right choice.",
+  "keywords": ["xxhash", "xxh32", "xxh64", "checksum", "hash", "non-cryptographic", "zstd", "lz4"],
   "latest": "v0.2.0",
   "versions": {
     "v0.1.0": {
