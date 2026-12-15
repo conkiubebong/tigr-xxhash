@@ -1,4 +1,4 @@
-﻿"""tigr-xxhash tests: published vectors, golden vectors from the Rust xxhash-rust crate, streaming splits.
+﻿"""tigr_xxhash tests: published vectors, golden vectors from the Rust xxhash-rust crate, streaming splits.
 
 Run: daomai run tests/test_xxhash.tg -- tests/golden.txt   (add --path for the repository root)
 """
@@ -71,7 +71,7 @@ def main(path: str) -> None:
             assert a.digest() == int(f[2])
             assert u64_text(b.digest()) == f[3]
         count += 1
-    print("PASS tigr-xxhash:", count, "golden vectors, streaming splits")
+    print("PASS tigr_xxhash:", count, "golden vectors, streaming splits")
 
 
 main(sys.argv[len(sys.argv) - 1])
